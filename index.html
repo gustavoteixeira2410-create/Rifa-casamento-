@@ -1,0 +1,127 @@
+<!DOCTYPE html><html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Rifa Completa - Vitória & Gustavo</title><script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script><style>
+body { font-family: Arial; background:#f4fff7; text-align:center; }
+h1 { color:#4CAF50; }
+.grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(70px,1fr)); gap:10px; max-width:900px; margin:auto; }
+.number { padding:10px; border:2px solid #4CAF50; border-radius:10px; cursor:pointer; background:#fff; }
+.sold { background:#ffe0b2; }
+.paid { background:#c8e6c9; }
+.top { margin:15px; }
+button { padding:8px; background:#4CAF50; color:white; border:none; border-radius:5px; cursor:pointer; margin:5px; }
+input { padding:8px; margin:5px; }
+.stats { margin:20px; font-weight:bold; }
+</style></head>
+<body><h1>💚 Rifa Vitória & Gustavo 💍</h1>
+<p>R$10 cada | Pix: 17996625208</p><div id="loginDiv">
+  <input type="email" id="email" placeholder="Email">
+  <input type="password" id="password" placeholder="Senha">
+  <button onclick="login()">Entrar</button>
+</div><div id="app" style="display:none">
+  <div class="top">
+    <button onclick="logout()">Sair</button>
+    <button onclick="exportar()">Exportar Lista</button>
+  </div>  <div class="stats" id="stats"></div>  <div class="grid" id="grid"></div>  <h2>Compradores</h2>
+  <ul id="list"></ul>
+</div><script>
+const firebaseConfig = {
+  apiKey: "AIzaSyC8frStJYvvsgFK04F7wY1SwTFP4szYuPY",
+  authDomain: "rifa-casamento-86e21.firebaseapp.com",
+  projectId: "rifa-casamento-86e21",
+  storageBucket: "rifa-casamento-86e21.firebasestorage.app",
+  messagingSenderId: "735856389238",
+  appId: "1:735856389238:web:46a3f3a26155c8392ec357"};
+
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const db = firebase.firestore();
+
+const grid = document.getElementById("grid");
+const list = document.getElementById("list");
+const stats = document.getElementById("stats");
+
+function login(){
+  auth.signInWithEmailAndPassword(email.value, password.value);
+}
+function logout(){ auth.signOut(); }
+
+auth.onAuthStateChanged(user=>{
+  loginDiv.style.display = user ? "none":"block";
+  app.style.display = user ? "block":"none";
+  if(user) carregar();
+});
+
+function carregar(){
+  db.collection("rifa").onSnapshot(snapshot=>{
+    grid.innerHTML="";
+    list.innerHTML="";
+
+    let data={};
+    snapshot.forEach(doc=> data[doc.id]=doc.data());
+
+    let vendidos=0, pagos=0;
+
+    for(let i=1;i<=150;i++){
+      const div=document.createElement("div");
+      div.className="number";
+      div.innerText=i;
+
+      if(data[i]){
+        vendidos++;
+        if(data[i].paid) pagos++;
+
+        div.classList.add(data[i].paid?"paid":"sold");
+
+        const li=document.createElement("li");
+        li.innerText=`${i} - ${data[i].name} (${data[i].paid?"Pago":"Pendente"})`;
+        list.appendChild(li);
+      }
+
+      div.onclick=async ()=>{
+        if(!data[i]){
+          const name=prompt("Nome do comprador:");
+          if(!name) return;
+          await db.collection("rifa").doc(String(i)).set({name,paid:false});
+
+          // WhatsApp automático
+          const msg=`Olá ${name}, você reservou o número ${i} da rifa 💚\nFaça o Pix: 17996625208`;
+          window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`);
+
+        } else {
+          const acao=prompt("Digite: 1=Marcar pago | 2=Excluir");
+          if(acao==="1"){
+            await db.collection("rifa").doc(String(i)).update({paid:true});
+          }
+          if(acao==="2"){
+            await db.collection("rifa").doc(String(i)).delete();
+          }
+        }
+      };
+
+      grid.appendChild(div);
+    }
+
+    const total=pagos*10;
+    stats.innerText=`Vendidos: ${vendidos}/150 | Pagos: ${pagos} | Total: R$${total}`;
+  });
+}
+
+function exportar(){
+  db.collection("rifa").get().then(snapshot=>{
+    let texto="LISTA RIFA\n";
+    snapshot.forEach(doc=>{
+      const d=doc.data();
+      texto+=`${doc.id} - ${d.name} (${d.paid?"Pago":"Pendente"})\n`;
+    });
+
+    const blob=new Blob([texto],{type:"text/plain"});
+    const a=document.createElement("a");
+    a.href=URL.createObjectURL(blob);
+    a.download="rifa.txt";
+    a.click();
+  });
+}
+</script></body>
+</html>/*
